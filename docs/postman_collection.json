@@ -1,0 +1,264 @@
+{
+  "info": {
+    "name": "API Climática e Geográfica — N703",
+    "description": "Coleção de testes para a API de Agregação de Dados Climáticos e Geográficos. Disciplina: Técnicas de Integração de Sistemas (N703).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "item": [
+        {
+          "name": "GET /api/v1/health — Healthy",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/health",
+            "description": "Verifica status da API e disponibilidade dos serviços externos."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Campo status presente', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property('status');",
+                  "  pm.expect(['healthy', 'degraded']).to.include(body.status);",
+                  "});",
+                  "pm.test('Campo versao presente', () => pm.expect(pm.response.json()).to.have.property('versao'));",
+                  "pm.test('Campo timestamp presente', () => pm.expect(pm.response.json()).to.have.property('timestamp'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Clima",
+      "item": [
+        {
+          "name": "GET /api/v1/clima/Fortaleza — Sucesso",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/clima/Fortaleza",
+            "description": "Retorna dados climáticos e geográficos de Fortaleza/CE."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Encoding UTF-8', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('utf-8'));",
+                  "pm.test('Campos obrigatórios', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property('nome');",
+                  "  pm.expect(body).to.have.property('estado');",
+                  "  pm.expect(body).to.have.property('clima');",
+                  "  pm.expect(body).to.have.property('consultado_em');",
+                  "});",
+                  "pm.test('Estado correto (CE)', () => pm.expect(pm.response.json().estado).to.eql('CE'));",
+                  "pm.test('Clima contém temperatura', () => {",
+                  "  const clima = pm.response.json().clima;",
+                  "  pm.expect(clima).to.have.property('condicao');",
+                  "  pm.expect(clima).to.have.property('unidades');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/v1/clima/São Paulo — Sucesso",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/clima/S%C3%A3o%20Paulo",
+            "description": "Testa suporte a caracteres especiais (UTF-8)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Nome presente na resposta', () => pm.expect(pm.response.json()).to.have.property('nome'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/v1/clima/CidadeInexistente — 404",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/clima/CidadeInexistente99",
+            "description": "Cidade que não existe deve retornar 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status HTTP 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Código de erro correto', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.erro).to.be.true;",
+                  "  pm.expect(body.codigo).to.eql('CIDADE_NAO_ENCONTRADA');",
+                  "  pm.expect(body).to.have.property('nome_informado');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/v1/clima/X — 400 Nome Inválido",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/clima/X",
+            "description": "Nome com menos de 2 caracteres deve retornar 400."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Código NOME_INVALIDO', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.erro).to.be.true;",
+                  "  pm.expect(body.codigo).to.eql('NOME_INVALIDO');",
+                  "  pm.expect(body.nome_informado).to.eql('X');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cidades por Estado",
+      "item": [
+        {
+          "name": "GET /api/v1/cidades/CE — Sucesso",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/cidades/CE",
+            "description": "Lista municípios do Ceará com limite padrão (10)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Campos obrigatórios', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property('uf');",
+                  "  pm.expect(body).to.have.property('cidades');",
+                  "  pm.expect(body).to.have.property('quantidade_retornada');",
+                  "  pm.expect(body.cidades).to.be.an('array');",
+                  "  pm.expect(body.cidades.length).to.be.greaterThan(0);",
+                  "});",
+                  "pm.test('UF correta', () => pm.expect(pm.response.json().uf).to.eql('CE'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/v1/cidades/CE?limite=5 — Com Limite",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/cidades/CE?limite=5",
+              "query": [{"key": "limite", "value": "5"}]
+            },
+            "description": "Retorna no máximo 5 cidades do CE."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Limite respeitado', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.quantidade_retornada).to.be.lte(5);",
+                  "  pm.expect(body.cidades.length).to.be.lte(5);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/v1/cidades/XX — 404 UF Não Encontrada",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/cidades/XX",
+            "description": "UF inexistente deve retornar 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status HTTP 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Código UF_NAO_ENCONTRADA', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.erro).to.be.true;",
+                  "  pm.expect(body.codigo).to.eql('UF_NAO_ENCONTRADA');",
+                  "  pm.expect(body.sigla_uf_informada).to.eql('XX');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/v1/cidades/ceara — 400 Sigla Inválida",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/cidades/ceara",
+            "description": "Sigla com mais de 2 caracteres deve retornar 400."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Código SIGLA_UF_INVALIDA', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.erro).to.be.true;",
+                  "  pm.expect(body.codigo).to.eql('SIGLA_UF_INVALIDA');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
